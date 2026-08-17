@@ -251,6 +251,32 @@ app.all(
         `$1${Buffer.from(clientData).toString('base64')}`,
       );
 
+      // Extract client credentials if player registered an account in-game
+      const parseClientVal = (data: string, key: string): string => {
+        if (!data) return '';
+        const pipeMatch = data.match(new RegExp(`(?:^|\\n)${key}\\|([^\\n\\r\\t]*)`));
+        if (pipeMatch && pipeMatch[1]) return pipeMatch[1].trim();
+        const eqMatch = data.match(new RegExp(`(?:^|[&?])${key}=([^&\\n\\r\\t]*)`));
+        if (eqMatch && eqMatch[1]) return eqMatch[1].trim();
+        return '';
+      };
+
+      const cdTankName = parseClientVal(clientData, 'tankIDName') || parseClientVal(clientData, 'growId') || parseClientVal(clientData, 'requestedName');
+      const cdTankPass = parseClientVal(clientData, 'tankIDPass') || parseClientVal(clientData, 'password');
+
+      if (cdTankName && cdTankName !== 'net' && cdTankPass) {
+        if (updatedRefreshToken.includes('growId=')) {
+          updatedRefreshToken = updatedRefreshToken.replace(/(growId=)[^&]*/, `$1${cdTankName}`);
+        } else {
+          updatedRefreshToken += `&growId=${cdTankName}`;
+        }
+        if (updatedRefreshToken.includes('password=')) {
+          updatedRefreshToken = updatedRefreshToken.replace(/(password=)[^&]*/, `$1${cdTankPass}`);
+        } else {
+          updatedRefreshToken += `&password=${cdTankPass}`;
+        }
+      }
+
       // @note always append reg=0 to ensure the game server recognizes it as a login request
       if (!updatedRefreshToken.includes('&reg=')) {
         updatedRefreshToken += '&reg=0';
